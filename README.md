@@ -17,38 +17,38 @@ Control your Neatsvor robot vacuum (and other [BlackVision](https://www.blackvis
 
 ## Features
 
-- 🎮 **Full Control:** Start, pause, stop cleaning, return to dock
-- 🗺️ **Live Map:** Display the room map with the robot's real-time position
-- 📍 **Zone Cleaning:** Select a zone on the map for cleaning (requires [lovelace-xiaomi-vacuum-map-card](https://github.com/PiotrMachowski/lovelace-xiaomi-vacuum-map-card))
-- 🧹 **Room Cleaning:** Ability to clean individual rooms by name
-- 💧 **Water Level Adjustment** (for mopping models)
-- 💨 **Suction Power Adjustment**
-- 📊 **Sensors:** Status, battery charge, cleaning time/area
-- 🔄 **Consumables:** Display the wear level of the filter and brushes
-- 📸 **Cleaning History:** Save and view maps from previous cleanings
-- ☁️ **Cloud Maps:** Download and use maps saved in the cloud
-- 🌐 **Localization:** Support for Russian and English
+- 🎮 Full Control: Start, pause, stop cleaning, return to dock
+- 🗺️ Live Map: Display the room map with the robot's real-time position
+- 📍 Zone Cleaning: Select a zone on the map for cleaning (requires lovelace-xiaomi-vacuum-map-card)
+- 🧹 Room Cleaning: Ability to clean individual rooms by name
+- 💧 Water Level Adjustment (for mopping models)
+- 💨 Suction Power Adjustment
+- 📊 Sensors: Status, battery charge, cleaning time/area
+- 🔄 Consumables: Display the wear level of the filter and brushes
+- 📸 Cleaning History: Save and view maps from previous cleanings
+- ☁️ Cloud Maps: Download and use maps saved in the cloud
+- 🌐 Localization: Support for Russian and English
 
 ### Smart Home with Alice (Yandex)
 
-- 📱 **Voice Control:** Manage and monitor from the "Smart Home with Alice" app (requires [yandex_smart_home](https://github.com/dext0r/yandex_smart_home))
-- 🔋 **Battery Status:** Display battery level in the Alice Smart Home app
-- 📊 **Sensors in the App:** Access digital sensor values within the Alice Smart Home app
+- 📱 Voice Control: Manage and monitor from the "Smart Home with Alice" app (requires yandex_smart_home)
+- 🔋 Battery Status: Display battery level in the Alice Smart Home app
+- 📊 Sensors in the App: Access digital sensor values within the Alice Smart Home app
 
 ## Installation
 
-### Via HACS
+### Via Marketplace (ex-HACS)
 
-1. Find and install the "Neatsvor" integration in **HACS** (default repository).
-2. Restart Home Assistant.
+- Find and install the "Neatsvor" integration in Marketplace (ex-HACS) (default repository).
+- Restart Home Assistant.
 
-### Via HACS (Custom Repository)
+### Via Marketplace (ex-HACS) — Custom Repository
 
-If the integration is not available in your HACS list, you can add it manually:
+If the integration is not available in your Marketplace (ex-HACS) list, you can add it manually:
 
-1. Add this repository to HACS as a custom repository.
-2. Install the Neatsvor integration.
-3. Restart Home Assistant.
+- Add this repository to Marketplace (ex-HACS) as a custom repository.
+- Install the Neatsvor integration.
+- Restart Home Assistant.
 
 ### Manual Installation
 
@@ -59,57 +59,58 @@ If the integration is not available in your HACS list, you can add it manually:
 
 ### Adding the Integration via UI
 
-- Go to **Settings → Devices & Services**
-- Click **"+ Add Integration"**
-- Find and select "Neatsvor"
-- Choose the app where your vacuum is registered:
-    - **Libos Home** — for BlackVision devices (default)
-    - **Neatsvor Home** — for official Neatsvor vacuums
-    - **Joy Life** — for devices controlled via JoyLife
-- Enter the **phone code** (country/region) for your account (you can use formats like "+7" or "7")
-- Enter your **email** and **password** for the selected app
-- Complete the setup
+1. Go to Settings → Devices & Services
+2. Click "+ Add Integration"
+3. Find and select "Neatsvor"
+4. Choose the app where your vacuum is registered:
+   - Libos Home — for BlackVision devices (default)
+   - Neatsvor Home — for official Neatsvor vacuums
+   - Joy Life — for devices controlled via JoyLife
+5. Enter the phone code (country/region) for your account (you can use formats like "+7" or "7")
+6. Enter your email and password for the selected app
+7. Complete the setup
 
 ### Account Requirements
 
 - Create an account in the chosen app and pair your device if you haven't already
-- Important rule: **One account - one connection**
-- For control from multiple devices, use the **"Share Device"** function in the app
+- Important rule: One account - one connection
+- For control from multiple devices, use the "Share Device" function in the app
 
 ### Switching Between Apps
 
 If you have devices in different apps:
 
-- Go to **Settings → Devices & Services → Neatsvor → Configure**
-- Change the **"App"** parameter
+- Go to Settings → Devices & Services → Neatsvor → Configure
+- Change the "App" parameter
 - The integration will automatically reload with the new settings
 
-> **Note:** Using multiple apps simultaneously requires creating separate integration instances.
+Note: Using multiple apps simultaneously requires creating separate integration instances.
 
 ## ⚠️ !!! Important Update for v2.1.0 and above !!!
 
-In version v2.1.0, the integration's architecture was completely redesigned to support multiple devices. This resulted in a change to the **`entity_id` format for ALL entities**.
+In version v2.1.0, the integration's architecture was completely redesigned to support multiple devices. This resulted in a change to the `entity_id` format for ALL entities.
 
-**New format:** `sensor.neatsvor_<device_id>_status` (instead of `sensor.s700_status`).
+New format: `sensor.neatsvor_<device_id>_status` (instead of `sensor.s700_status`).
 
-**What this means for you:**
+What this means for you:
 
-1. **After the update**, your old entities (e.g., `sensor.s700_status`) **may become unavailable**.
+- After the update, your old entities (e.g., `sensor.s700_status`) may become unavailable.
+- **Important:** If you have only one device, the integration may keep the simplified format (`s700_*`) for backward compatibility. This is normal — you can continue using the old IDs.
 
-2. **Important:** If you have **only one device**, the integration may keep the simplified format (`s700_*`) for backward compatibility. This is normal — you can continue using the old IDs.
+When you need to switch to the new format:
 
-3. **When you need to switch to the new format:**
-   - You have multiple devices
-   - You are installing the integration from scratch
-   - You want to unify IDs for all entities
+- You have multiple devices
+- You are installing the integration from scratch
+- You want to unify IDs for all entities
 
-4. **How to switch to the new format:**
-   - Remove the integration (Settings → Devices & Services → Neatsvor → Remove)
-   - Delete all old `s700_*` entities
-   - Restart Home Assistant
-   - Add the integration again
+How to switch to the new format:
 
-5. **If you use multiple devices**, each will have its own unique `<device_id>`, allowing the integration to distinguish them.
+1. Remove the integration (Settings → Devices & Services → Neatsvor → Remove)
+2. Delete all old `s700_*` entities
+3. Restart Home Assistant
+4. Add the integration again
+
+If you use multiple devices, each will have its own unique `<device_id>`, allowing the integration to distinguish them.
 
 **Recommendation:** If you have one device and everything is working — you don't need to change anything. If you plan to add a second device, it's better to switch to the new format now.
 
@@ -118,6 +119,7 @@ In version v2.1.0, the integration's architecture was completely redesigned to s
 ### Zone Cleaning
 
 To use zone cleaning, you need to install `lovelace-xiaomi-vacuum-map-card`:
+
 ```yaml
 type: custom:xiaomi-vacuum-map-card
 entity: vacuum.neatsvor_vacuum
@@ -133,15 +135,16 @@ zones:
 ```
 
 ### Voice Cleaning of Individual Rooms
-1. Go to **Settings → Automations & Scenes → Scripts**
-2. Click **"Create Script" → "Create new script" → "Add Action"**
-3. In the search field, type **'neatsvor'**
-4. Select the action **'Neatsvor: Clean room with preset'**
+1. Go to Settings → Automations & Scenes → Scripts
+2. Click "Create Script" → "Create new script" → "Add Action"
+3. In the search field, type 'neatsvor'
+4. Select the action 'Neatsvor: Clean room with preset'
 5. Specify:
-   - **Targets → Add target**: Select your robot vacuum
-   - **Room name: The exact name of the room (case-sensitive!)**
-   - **Toggle 'Use Preset' should be ON!** (This uses your saved settings for that room)
-6. Click **'Save'**
+   - Targets → Add target: Select your robot vacuum
+   - Room name: The exact name of the room (case-sensitive!)
+   - 💡 Important: The room name must exactly match the room name on the robot's map (case-sensitive!).
+   - Toggle 'Use Preset' should be ON! (This uses your saved settings for that room)
+6. Click 'Save'
 7. Enter a name for the script (e.g., Clean Kitchen)
 8. Optionally, add a description, area, and icon.
 
@@ -159,10 +162,23 @@ alias: Clean Kitchen
 description: Start cleaning the kitchen
 ```
 
-After creating the script, you need to expose it to Yandex Smart Home via the yandex_smart_home integration configuration.
-After this, you can use voice commands in the "Smart Home with Alice" app:
+After creating the script, you need to expose it to Yandex Smart Home via the yandex_smart_home integration configuration (through the integration UI or in YAML):
+```yaml
+yandex_smart_home:
+  filter:
+    include_entities:
+      - script.clean_kitchen
+      - script.clean_living_room  # Create this script similarly to the example
+      - script.clean_bedroom      # Create this script similarly to the example
+```
+
+After this, the scripts will appear as devices in the "Smart Home with Alice" app, and you can control them by voice:
   - _"Alice, turn on the kitchen cleaning"_
   - _"Alice, turn off the living room cleaning"_
+
+When scripts are assigned to areas, they will be automatically added to the corresponding areas in Yandex Smart Home.
+
+ℹ️ The "turn off" command will also work — the script will simply run, since it has no "on/off" state.
 
 ## Services
 
@@ -250,7 +266,7 @@ variables:
 ## Troubleshooting
 ### Authentication Error
 - Check your email and password
-- Ensure the correct phone code is selected
+- Ensure the correct region (RU/CN/DE) is selected
 - Verify the correct app is chosen
 
 ### Map Not Displayed
@@ -268,7 +284,7 @@ variables:
 - Check that a firewall isn't blocking connections to the BlackVision MQTT servers
 
 ### Logs
-Logs can be viewed at **Settings → System → Logs** → select custom_components.neatsvor.
+Logs can be viewed at **Settings → System → Logs** → select `custom_components.neatsvor`.
 
 ## Known Limitations
 - Zone cleaning coordinates are automatically adjusted for the map's origin offset
