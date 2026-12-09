@@ -17,23 +17,23 @@ Control your Neatsvor robot vacuum (and other [BlackVision](https://www.blackvis
 
 ## Features
 
-- 🎮 Full Control: Start, pause, stop cleaning, return to dock
-- 🗺️ Live Map: Display the room map with the robot's real-time position
-- 📍 Zone Cleaning: Select a zone on the map for cleaning (requires lovelace-xiaomi-vacuum-map-card)
-- 🧹 Room Cleaning: Ability to clean individual rooms by name
-- 💧 Water Level Adjustment (for mopping models)
-- 💨 Suction Power Adjustment
-- 📊 Sensors: Status, battery charge, cleaning time/area
-- 🔄 Consumables: Display the wear level of the filter and brushes
-- 📸 Cleaning History: Save and view maps from previous cleanings
-- ☁️ Cloud Maps: Download and use maps saved in the cloud
-- 🌐 Localization: Support for Russian and English
+- 🎮 **Full Control**: Start, pause, stop cleaning, return to dock
+- 🗺️ **Live Map**: Display the room map with the robot's real-time position
+- 📍 **Zone Cleaning**: Select a zone on the map for cleaning (requires lovelace-xiaomi-vacuum-map-card)
+- 🧹 **Room Cleaning**: Ability to clean individual rooms by name
+- 💧 **Water Level Adjustment** (for mopping models)
+- 💨 **Suction Power Adjustment**
+- 📊 **Sensors**: Status, battery charge, cleaning time/area
+- 🔄 **Consumables**: Display the wear level of the filter and brushes
+- 📸 **Cleaning History**: Save and view maps from previous cleanings
+- ☁️ **Cloud Maps**: Download and use maps saved in the cloud
+- 🌐 **Localization**: Support for Russian and English
 
 ### Smart Home with Alice (Yandex)
 
-- 📱 Voice Control: Manage and monitor from the "Smart Home with Alice" app (requires yandex_smart_home)
-- 🔋 Battery Status: Display battery level in the Alice Smart Home app
-- 📊 Sensors in the App: Access digital sensor values within the Alice Smart Home app
+- 📱 **Voice Control**: Manage and monitor from the "Smart Home with Alice" app (requires yandex_smart_home)
+- 🔋 **Battery Status**: Display battery level in the Alice Smart Home app
+- 📊 **Sensors in the App**: Access digital sensor values within the Alice Smart Home app
 
 ## Installation
 
