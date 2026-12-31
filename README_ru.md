@@ -180,7 +180,7 @@ yandex_smart_home:
 
 ## Сервисы
 
-| Service | Description |
+| Сервис | Описание |
 |---------|-------------|
 | `neatsvor.vacuum_clean_zone` | Запустить зональную уборку |
 | `neatsvor.clean_room_with_preset` | Убрать комнату с использованием сохранённых пресетов |
