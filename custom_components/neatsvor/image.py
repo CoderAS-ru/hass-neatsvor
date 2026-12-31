@@ -1,4 +1,4 @@
-﻿"""Image platform for Neatsvor cloud maps."""
+"""Image platform for Neatsvor cloud maps."""
 
 import logging
 import asyncio

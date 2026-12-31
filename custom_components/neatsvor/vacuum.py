@@ -1,4 +1,4 @@
-﻿"""Neatsvor vacuum platform."""
+"""Neatsvor vacuum platform."""
 
 import logging
 from typing import Any, Dict, List, Optional

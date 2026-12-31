@@ -1,4 +1,4 @@
-﻿"""Data update coordinator for Neatsvor."""
+"""Data update coordinator for Neatsvor."""
 
 import logging
 import asyncio

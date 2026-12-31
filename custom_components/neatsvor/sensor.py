@@ -1,4 +1,4 @@
-﻿"""Sensor platform for Neatsvor."""
+"""Sensor platform for Neatsvor."""
 
 from __future__ import annotations
 
