@@ -19,7 +19,7 @@
     },
     "error": {
       "account_in_use": "Account is already connected in the official app on other device. Please log out from the app on device and try again.",
-	  "invalid_auth": "Invalid email or password",
+      "invalid_auth": "Invalid email or password",
       "cannot_connect": "Failed to connect to server",
       "no_data_center": "No data center found for this phone code. Please try another code or contact support.",
       "unknown": "Unknown error"
@@ -146,9 +146,12 @@
       "malfunction": {
         "name": "Malfunction"
       },
-	  "maintenance": {
-		"name": "Maintenance"
-	  }
+      "maintenance": {
+        "name": "Maintenance"
+      },
+      "dp_schema": {
+        "name": "DP Schema"
+      }
     },
     "binary_sensor": {
       "mqtt_connected": {
@@ -162,9 +165,6 @@
       },
       "dust_bin": {
         "name": "Dust Bin"
-      },
-      "mop_attached": {
-        "name": "Mop Attached"
       }
     },
     "button": {
@@ -180,18 +180,12 @@
       "download_map": {
         "name": "Download Map"
       },
-      "delete_cloud_map": {
-        "name": "Delete Cloud Map"
-      },
       "save_current_map": {
         "name": "Save Current Map"
       },
       "use_selected_map": {
         "name": "Use Selected Map"
-      },
-	  "refresh_clean_history": {
-		"name": "Refresh Clean History"
-	  }
+      }
     },
     "select": {
       "water_level": {
@@ -245,9 +239,13 @@
     }
   },
   "services": {
-    "find_robot": {
-      "name": "Find Robot",
-      "description": "Make the robot emit a sound to locate it"
+    "request_all_data": {
+      "name": "Request All Data",
+      "description": "Request all data like the official app does"
+    },
+    "request_map": {
+      "name": "Request Map",
+      "description": "Request the current map"
     },
     "build_map": {
       "name": "Build Map",
@@ -257,21 +255,71 @@
       "name": "Empty Dust Bin",
       "description": "Force the dust bin to be emptied"
     },
-    "set_volume": {
-      "name": "Set Volume",
-      "description": "Adjust the volume of voice messages"
-    },
-    "request_all_data": {
-      "name": "Request All Data",
-      "description": "Request all data like the official app does"
-    },
-    "request_map": {
-      "name": "Request Map",
-      "description": "Request the current map"
+    "set_reference_map": {
+      "name": "Set Reference Map",
+      "description": "Set the current map as the reference"
     },
     "clean_room_with_preset": {
       "name": "Clean Room With Preset",
-      "description": "Clean a room using saved preset settings from the map"
+      "description": "Clean a room using saved preset settings from the map",
+      "fields": {
+        "room": {
+          "name": "Room",
+          "description": "Room name as shown in the room select (required)."
+        },
+        "use_preset": {
+          "name": "Use Preset",
+          "description": "Use saved preset settings for the room (default: true)."
+        },
+        "entity_id": {
+          "name": "Entity",
+          "description": "Optional entity id(s)."
+        }
+      }
+    },
+    "vacuum_clean_zone": {
+      "name": "Clean Zone",
+      "description": "Start cleaning of rectangular zones on the map. Each zone is [x1, y1, x2, y2, passes].",
+      "fields": {
+        "entity_id": {
+          "name": "Entity",
+          "description": "Target vacuum entity (required)."
+        },
+        "zones": {
+          "name": "Zones",
+          "description": "List of rectangular zones [x1, y1, x2, y2, passes]. Use the map card to generate this value."
+        },
+        "zone": {
+          "name": "Zone (legacy)",
+          "description": "Legacy alias for zones."
+        }
+      }
+    },
+    "use_cloud_map": {
+      "name": "Use Cloud Map",
+      "description": "Use a specific cloud map as the current map",
+      "fields": {
+        "map_id": {
+          "name": "Map ID",
+          "description": "Cloud map id (int or string)."
+        },
+        "map_url": {
+          "name": "Map URL",
+          "description": "URL of the cloud map."
+        },
+        "map_md5": {
+          "name": "Map MD5",
+          "description": "MD5 checksum of the cloud map."
+        },
+        "entity_id": {
+          "name": "Entity",
+          "description": "Optional entity id(s)."
+        }
+      }
+    },
+    "use_selected_cloud_map": {
+      "name": "Use Selected Cloud Map",
+      "description": "Use the selected cloud map as the current map"
     },
     "restore_reference_map": {
       "name": "Restore Reference Map",
@@ -285,33 +333,25 @@
       "name": "Force Update Maps",
       "description": "Force update all map-related sensors"
     },
-    "cleanup_maps": {
-      "name": "Clean Up Maps",
-      "description": "Remove old realtime maps and their metadata"
+    "save_select_states": {
+      "name": "Save Select States",
+      "description": "Save current options of all selects (fan speed, water level, clean mode, room selection) to storage.",
+      "fields": {
+        "entity_id": {
+          "name": "Entity",
+          "description": "Optional entity id(s); defaults to all integrations."
+        }
+      }
     },
-    "set_reference_map": {
-      "name": "Set Reference Map",
-      "description": "Set the current map as the reference"
-    },
-    "use_cloud_map": {
-      "name": "Use Cloud Map",
-      "description": "Use a specific cloud map as the current map"
-    },
-    "use_selected_cloud_map": {
-      "name": "Use Selected Cloud Map",
-      "description": "Use the selected cloud map as the current map"
-    },
-    "force_load_history": {
-      "name": "Force Load History",
-      "description": "Force load all clean history maps and generate PNGs"
-    },
-    "cleanup_history_maps": {
-      "name": "Clean Up History Maps",
-      "description": "Clean up old history maps"
-    },
-    "cleanup_all_except_current": {
-      "name": "Clean Up All Except Current",
-      "description": "Clean up all history maps except the current one"
+    "restore_select_states": {
+      "name": "Restore Select States",
+      "description": "Restore previously saved select options from storage.",
+      "fields": {
+        "entity_id": {
+          "name": "Entity",
+          "description": "Optional entity id(s); defaults to all integrations."
+        }
+      }
     }
   }
 }

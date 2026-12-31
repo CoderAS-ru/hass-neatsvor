@@ -1,4 +1,4 @@
-"""Neatsvor vacuum platform."""
+﻿"""Neatsvor vacuum platform."""
 
 import logging
 from typing import Any, Dict, List, Optional
@@ -401,16 +401,10 @@ class NeatsvorVacuum(CoordinatorEntity, StateVacuumEntity):
             return None
 
         status_text = self.coordinator.data.get("status_text", "").lower()
-        
-        # Обновляем _attr_state при каждом вызове
-        if status_text:
-            language = self.hass.config.language if self.hass else "en"
-            localized = get_localized_status(status_text, language)
-            if self._attr_state != localized:
-                self._attr_state = localized
-                self.async_write_ha_state()
-                _LOGGER.debug("State updated via activity: %s -> %s", status_text, localized)
 
+        # _attr_state пишет только _handle_coordinator_update.
+        # Запись состояния из property activity запрещена: HA читает
+        # activity в процессе рендера состояния — re-entrancy guard.
         activity_map = {
             # Русские ключи
             "уборк": VacuumActivity.CLEANING,

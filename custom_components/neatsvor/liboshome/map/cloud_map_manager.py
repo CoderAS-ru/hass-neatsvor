@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from custom_components.neatsvor.liboshome.map.map_decoder import MapDecoder
 from custom_components.neatsvor.liboshome.rest.async_client import NeatsvorSessionClosed
 from custom_components.neatsvor.liboshome.map.map_renderer import MapRenderer
-from custom_components.neatsvor.liboshome.map.map_utils import extract_room_presets
+from custom_components.neatsvor.liboshome.map.map_utils import extract_room_presets, path_to_public_url
 from .map_cache import get_map_cache
 
 _LOGGER = logging.getLogger(__name__)
@@ -50,19 +50,50 @@ class CloudMapManager:
     def __init__(self, rest_client):
         """Initialize with REST client."""
         self.rest = rest_client
-        self.bv_dir = Path("/config/www/neatsvor/maps/cloud/bv")
-        self.json_dir = Path("/config/www/neatsvor/maps/cloud/json")
-        self.png_dir = Path("/config/www/neatsvor/maps/cloud/png")
-
-        # Create directories if they don't exist
-        for dir_path in [self.bv_dir, self.json_dir, self.png_dir]:
-            dir_path.mkdir(parents=True, exist_ok=True)
-            _LOGGER.debug("Created directory: %s", dir_path)
+        self._device_id = None
+        self._base_dir = None
+        self._legacy_active = False
 
         self.renderer = MapRenderer()
         self._maps_cache: List[CloudMapInfo] = []
         self._processing_tasks: Dict[int, asyncio.Task] = {}
 
+
+    def configure_paths(self, device_id, base_dir, legacy_active: bool = False):
+        """Раздать пути карт (вызывается из _configure_map_paths устройства)."""
+        from .map_utils import resolve_map_dir
+        self._device_id = device_id
+        self._base_dir = Path(base_dir)
+        self._legacy_active = legacy_active
+        for d in (self.bv_dir, self.json_dir, self.png_dir):
+            d.mkdir(parents=True, exist_ok=True)
+        _LOGGER.info("CloudMapManager paths configured: device=%s base=%s legacy=%s",
+                     device_id, self._base_dir, legacy_active)
+
+    @property
+    def bv_dir(self) -> Path:
+        from .map_utils import resolve_map_dir
+        return resolve_map_dir("cloud", self._device_id, self._base_dir,
+                               self._legacy_active, kind="bv")
+
+    @property
+    def json_dir(self) -> Path:
+        from .map_utils import resolve_map_dir
+        return resolve_map_dir("cloud", self._device_id, self._base_dir,
+                               self._legacy_active, kind="json")
+
+    @property
+    def png_dir(self) -> Path:
+        from .map_utils import resolve_map_dir
+        return resolve_map_dir("cloud", self._device_id, self._base_dir,
+                               self._legacy_active, kind="png")
+
+    def png_path_from_bv_name(self, bv_name: str) -> Path:
+        """PNG-путь, соответствующий BV-файлу (публичный fallback для image.py)."""
+        return self.png_dir / bv_name.replace(".bv", ".png")
+
+
+        
     async def get_map_list(self, device_id: int, limit: int = 10) -> List[CloudMapInfo]:
         """Get list of cloud maps from API (lazy loading - no metadata processing)."""
         try:
@@ -95,7 +126,7 @@ class CloudMapManager:
                 png_path = self._get_png_path(map_info)
                 if png_path.exists():
                     map_info.png_path = str(png_path)
-                    map_info.png_url = f"/local/neatsvor/maps/cloud/png/{png_path.name}"
+                    map_info.png_url = path_to_public_url(png_path, self._base_dir)
                     
                     # Try to load cached metadata
                     await self._load_cached_metadata(map_info)
@@ -229,7 +260,12 @@ class CloudMapManager:
 
                 # === DEBUG DUMP ===
                 from custom_components.neatsvor.liboshome.map.map_utils import MapDebugDumper
-                await asyncio.to_thread(MapDebugDumper.dump, map_data, "cloud", str(map_info.device_map_id))
+                await asyncio.to_thread(
+                    MapDebugDumper.dump, map_data, "cloud", str(map_info.device_map_id),
+                    device_id=self._device_id, base_dir=self._base_dir, 
+                    legacy_active=self._legacy_active,
+                )
+
                 # === /DEBUG DUMP ===
 
                 await self._render_png(map_data, map_info)
@@ -278,7 +314,12 @@ class CloudMapManager:
 
             # === DEBUG DUMP ===
             from custom_components.neatsvor.liboshome.map.map_utils import MapDebugDumper
-            await asyncio.to_thread(MapDebugDumper.dump, map_data, "cloud", str(map_info.device_map_id))
+            await asyncio.to_thread(
+                MapDebugDumper.dump, map_data, "cloud", str(map_info.device_map_id),
+                device_id=self._device_id, base_dir=self._base_dir,
+                legacy_active=self._legacy_active,
+            )
+
             # === /DEBUG DUMP ===
 
             # Extract room information
@@ -301,7 +342,7 @@ class CloudMapManager:
             map_info.resolution = map_data.get('resolution', 0.05)
             if png_path:
                 map_info.png_path = str(png_path)
-                map_info.png_url = f"/local/neatsvor/maps/cloud/png/{png_path.name}"
+                map_info.png_url = path_to_public_url(png_path, self._base_dir)
                 _LOGGER.info("PNG saved to public folder: %s", map_info.png_url)
 
             return {

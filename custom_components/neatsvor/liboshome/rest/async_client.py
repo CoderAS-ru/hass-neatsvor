@@ -5,6 +5,7 @@ Exact copy of neatsvor_rest.py logic, but with async/await.
 
 import asyncio
 import hashlib
+import time
 import logging
 from typing import Any, Dict, Optional, List
 from urllib.parse import urljoin
@@ -15,6 +16,19 @@ from aiohttp import ClientTimeout, ClientResponseError
 from custom_components.neatsvor.const import COUNTRIES, APP_CONFIGS, DEFAULT_APP
 
 _LOGGER = logging.getLogger(__name__)
+
+# Пути GET-запросов, чьи ответы безопасно кэшировать (только чтение).
+# Внутренние self-вызовы (get_homes из get_devices и т.п.) тоже кэшируются.
+GET_CACHEABLE_PATHS = frozenset({
+    "/mis/home/query/infoList",
+    "/mis/device/home/device",
+    "/mis/device/query/consume",
+    "/mis/device/query/device",
+    "/mis/device/query/clean/record",
+    "/mis/device/query/clean/sum",
+    "/mis/device/query/map",
+})
+GET_CACHE_TTL = 15 * 60
 
 
 class NeatsvorRestError(Exception):
@@ -75,6 +89,8 @@ class NeatsvorRestAsync:
                 'user_agent': "okhttp/4.9.1"
             }
 
+        self._get_cache: Dict[Any, Any] = {}
+        
         self.session: Optional[aiohttp.ClientSession] = None
         self.user_id: Optional[str] = None
         self.app_token: Optional[str] = None
@@ -181,12 +197,29 @@ class NeatsvorRestAsync:
             raise NeatsvorRestError(f"Request failed: {e}")
 
     async def _get(self, path: str, params: Optional[Dict] = None) -> Any:
-        """GET request with iot_token."""
+        """GET request with iot_token (с TTL-кэшем для read-only путей)."""
+        if path in GET_CACHEABLE_PATHS:
+            key = (path, tuple(sorted((params or {}).items())))
+            now = time.monotonic()
+            hit = self._get_cache.get(key)
+            if hit and now - hit[0] < GET_CACHE_TTL:
+                _LOGGER.debug("GET cache HIT %s (age %.0fs)", path, now - hit[0])
+                return hit[1]
+            result = await self._request("GET", path, params=params)
+            self._get_cache[key] = (now, result)
+            return result
         return await self._request("GET", path, params=params)
+
 
     async def _post(self, path: str, json: Optional[Dict] = None) -> Any:
         """POST request with iot_token."""
         return await self._request("POST", path, json=json)
+        
+    def clear_get_cache(self) -> None:
+        """Сброс кэша GET-ответов. Вызывается обёрткой invalidate()."""
+        self._get_cache.clear()
+        _LOGGER.debug("Client-level GET cache cleared")
+
 
     # ------------------------------------------------------------------
     # AUTHORIZATION - DIRECT CALLS, WITHOUT _request()!

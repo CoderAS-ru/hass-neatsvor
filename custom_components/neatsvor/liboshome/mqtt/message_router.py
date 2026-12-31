@@ -60,6 +60,15 @@ class MqttMessageRouter:
         self._state_callbacks: List[Callable] = []
         self._dp_callbacks: List[Callable] = []
 
+    def set_dump_context(self, device_id, base_dir, legacy_active: bool = False):
+        """Set dump context for all map handlers (called from device)."""
+        for prefix, handler in self._handlers:
+            if isinstance(handler, MapMessageHandler):
+                handler.set_dump_context(device_id, base_dir, legacy_active)
+        _LOGGER.info("Dump context set for map handlers: device=%s base=%s legacy=%s",
+                     device_id, base_dir, legacy_active)
+
+        
     async def on_mqtt_message(self, msg) -> None:
         """Single handler for MQTT client."""
         topic = msg.topic

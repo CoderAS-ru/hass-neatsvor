@@ -1,4 +1,4 @@
-"""Data update coordinator for Neatsvor."""
+﻿"""Data update coordinator for Neatsvor."""
 
 import logging
 import asyncio
@@ -32,6 +32,7 @@ class NeatsvorCoordinator(DataUpdateCoordinator):
         self.vacuum = vacuum
         self._device_id: Optional[int] = None
         self._device_name: str = "Neatsvor Vacuum"
+        self._model: Optional[str] = None
         self.mac_address: Optional[str] = None
         self._initialized = False
         self._rest_failures = 0
@@ -225,6 +226,8 @@ class NeatsvorCoordinator(DataUpdateCoordinator):
 
                         devices = await self.vacuum.rest.get_devices()
                         for device in devices:
+                            if not self._model:
+                                self._model = str(device.get("deviceName") or "") or None
                             if device.get("deviceId") == self.device_id:
                                 data["software_version"] = device.get("softwareVersion", "Unknown")
                                 data["device_details"].update({
@@ -242,7 +245,7 @@ class NeatsvorCoordinator(DataUpdateCoordinator):
                                 "total_clean_area": round(total_stats.get("cleanArea", 0) / 10, 1),
                             }
 
-                        records = await self.vacuum.rest.get_clean_records(self.vacuum.info.device_id, 0, 1)
+                        records = await self.vacuum.rest.get_clean_records(self.vacuum.info.device_id, 0, 50)
                         if records:
                             record = records[0]
                             clean_time_str = record.get("cleanTime")
@@ -356,9 +359,25 @@ class NeatsvorCoordinator(DataUpdateCoordinator):
             if self.vacuum.info.name and self.vacuum.info.name != "Unnamed device":
                 device_name = self.vacuum.info.name
 
-        return {
+        info = {
             "identifiers": {(DOMAIN, str(self._device_id))},
             "name": device_name,
             "manufacturer": "Neatsvor",
-            "model": device_name,
         }
+        if self._model:
+            info["model"] = self._model
+        sw = (self.data or {}).get("software_version")
+        if sw and sw != "Unknown":
+            info["sw_version"] = sw
+        return info
+        
+    @property
+    def map_base_dir(self):
+        """Базовый каталог карт — от устройства (заполняется в set_hass)."""
+        return getattr(self.vacuum, "map_base_dir", None) if self.vacuum else None
+
+    @property
+    def map_legacy_active(self) -> bool:
+        """Флаг fallback на legacy-каталог — от устройства (писатель флага — шаг 3)."""
+        return getattr(self.vacuum, "map_legacy_active", False) if self.vacuum else False
+

@@ -85,32 +85,6 @@ compare_with_reference:
       selector:
         boolean:
 
-cleanup_maps:
-  name: Clean Up Maps
-  description: Remove old realtime maps and their metadata
-  target:
-    entity:
-      domain: vacuum
-  fields:
-    keep_last:
-      name: Keep Last
-      description: Number of most recent maps to keep
-      required: false
-      default: 10
-      selector:
-        number:
-          min: 1
-          max: 50
-          step: 1
-          mode: slider
-
-force_load_history:
-  name: Force Load History
-  description: Force load all clean history maps and generate PNGs
-  target:
-    entity:
-      domain: vacuum
-
 vacuum_clean_zone:
   name: Clean Zone (Xiaomi Miio Compatible)
   description: Start zone cleaning (compatible with xiaomi-vacuum-map-card)
@@ -169,32 +143,6 @@ use_cloud_map:
 use_selected_cloud_map:
   name: Use Selected Cloud Map
   description: Use the currently selected cloud map as the current map on the robot
-  target:
-    entity:
-      domain: vacuum
-
-cleanup_history_maps:
-  name: Cleanup History Maps
-  description: Remove old history maps, keeping only the specified number
-  target:
-    entity:
-      domain: vacuum
-  fields:
-    keep_last:
-      name: Keep Last
-      description: Number of most recent history maps to keep
-      required: false
-      default: 50
-      selector:
-        number:
-          min: 1
-          max: 100
-          step: 1
-          mode: slider
-
-cleanup_all_except_current:
-  name: Cleanup All Except Current
-  description: Remove all history maps except the currently selected one
   target:
     entity:
       domain: vacuum

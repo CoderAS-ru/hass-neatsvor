@@ -42,5 +42,316 @@
         }
       }
     }
+  },
+  "title": "Neatsvor",
+  "entity": {
+    "sensor": {
+      "battery": {
+        "name": "Battery"
+      },
+      "status": {
+        "name": "Status"
+      },
+      "current_clean_time": {
+        "name": "Current Clean Time"
+      },
+      "current_clean_area": {
+        "name": "Current Clean Area"
+      },
+      "fan_speed": {
+        "name": "Fan Speed",
+        "state": {
+          "quiet": "Quiet",
+          "normal": "Normal",
+          "strong": "Strong",
+          "max": "Max"
+        }
+      },
+      "water_level": {
+        "name": "Water Level",
+        "state": {
+          "low": "Low",
+          "middle": "Middle",
+          "high": "High"
+        }
+      },
+      "clean_mode": {
+        "name": "Clean Mode",
+        "state": {
+          "sweep": "Sweep only",
+          "mop": "Mop only",
+          "sweep_mop": "Sweep and mop"
+        }
+      },
+      "filter": {
+        "name": "HEPA Filter"
+      },
+      "side_brush": {
+        "name": "Side Brush"
+      },
+      "main_brush": {
+        "name": "Main Brush"
+      },
+      "software_version": {
+        "name": "Software Version"
+      },
+      "mac_address": {
+        "name": "MAC Address"
+      },
+      "device_pid": {
+        "name": "Device PID"
+      },
+      "total_cleanings": {
+        "name": "Total Cleanings"
+      },
+      "total_clean_time": {
+        "name": "Total Clean Time"
+      },
+      "total_clean_area": {
+        "name": "Total Clean Area"
+      },
+      "last_clean_time": {
+        "name": "Last Clean"
+      },
+      "last_clean_duration": {
+        "name": "Last Clean Duration"
+      },
+      "last_clean_area": {
+        "name": "Last Clean Area"
+      },
+      "cloud_maps": {
+        "name": "Cloud Maps"
+      },
+      "room_presets": {
+        "name": "Room Presets"
+      },
+      "room_list": {
+        "name": "Room List"
+      },
+      "clean_history": {
+        "name": "Clean History"
+      },
+      "map_data": {
+        "name": "Map Data"
+      },
+      "current_map_presets": {
+        "name": "Current Map Presets"
+      },
+      "cloud_map_presets": {
+        "name": "Cloud Map Presets"
+      },
+      "preset_comparison": {
+        "name": "Preset Comparison"
+      },
+      "malfunction": {
+        "name": "Malfunction"
+      },
+      "maintenance": {
+        "name": "Maintenance"
+      },
+      "dp_schema": {
+        "name": "DP Schema"
+      }
+    },
+    "binary_sensor": {
+      "mqtt_connected": {
+        "name": "MQTT Connection"
+      },
+      "online": {
+        "name": "Online"
+      },
+      "charging": {
+        "name": "Charging"
+      },
+      "dust_bin": {
+        "name": "Dust Bin"
+      }
+    },
+    "button": {
+      "refresh_cloud_maps": {
+        "name": "Refresh Cloud Maps"
+      },
+      "set_reference_map": {
+        "name": "Set Reference Map"
+      },
+      "restore_reference_map": {
+        "name": "Restore Reference Map"
+      },
+      "download_map": {
+        "name": "Download Map"
+      },
+      "save_current_map": {
+        "name": "Save Current Map"
+      },
+      "use_selected_map": {
+        "name": "Use Selected Map"
+      }
+    },
+    "select": {
+      "water_level": {
+        "name": "Water Level"
+      },
+      "fan_speed": {
+        "name": "Fan Speed"
+      },
+      "clean_mode": {
+        "name": "Clean Mode"
+      },
+      "room_select": {
+        "name": "Room Select"
+      },
+      "cloud_map_select": {
+        "name": "Cloud Map Select"
+      },
+      "clean_history_select": {
+        "name": "Clean History Select"
+      }
+    },
+    "switch": {
+      "auto_restore": {
+        "name": "Auto-restore Reference Map"
+      }
+    },
+    "camera": {
+      "live_camera": {
+        "name": "Live Map"
+      },
+      "cloud_map_camera": {
+        "name": "Cloud Map"
+      },
+      "clean_history_camera": {
+        "name": "Clean History Map"
+      }
+    },
+    "vacuum": {
+      "vacuum": {
+        "name": "Smart Vacuum",
+        "state": {
+          "idle": "Idle",
+          "cleaning": "Cleaning",
+          "returning": "Returning to base",
+          "docked": "Docked",
+          "paused": "Paused",
+          "error": "Error",
+          "charging": "Charging"
+        }
+      }
+    }
+  },
+  "services": {
+    "request_all_data": {
+      "name": "Request All Data",
+      "description": "Request all data like the official app does"
+    },
+    "request_map": {
+      "name": "Request Map",
+      "description": "Request the current map"
+    },
+    "build_map": {
+      "name": "Build Map",
+      "description": "Perform a fast map build without cleaning"
+    },
+    "empty_dust": {
+      "name": "Empty Dust Bin",
+      "description": "Force the dust bin to be emptied"
+    },
+    "set_reference_map": {
+      "name": "Set Reference Map",
+      "description": "Set the current map as the reference"
+    },
+    "clean_room_with_preset": {
+      "name": "Clean Room With Preset",
+      "description": "Clean a room using saved preset settings from the map",
+      "fields": {
+        "room": {
+          "name": "Room",
+          "description": "Room name as shown in the room select (required)."
+        },
+        "use_preset": {
+          "name": "Use Preset",
+          "description": "Use saved preset settings for the room (default: true)."
+        },
+        "entity_id": {
+          "name": "Entity",
+          "description": "Optional entity id(s)."
+        }
+      }
+    },
+    "vacuum_clean_zone": {
+      "name": "Clean Zone",
+      "description": "Start cleaning of rectangular zones on the map. Each zone is [x1, y1, x2, y2, passes].",
+      "fields": {
+        "entity_id": {
+          "name": "Entity",
+          "description": "Target vacuum entity (required)."
+        },
+        "zones": {
+          "name": "Zones",
+          "description": "List of rectangular zones [x1, y1, x2, y2, passes]. Use the map card to generate this value."
+        },
+        "zone": {
+          "name": "Zone (legacy)",
+          "description": "Legacy alias for zones."
+        }
+      }
+    },
+    "use_cloud_map": {
+      "name": "Use Cloud Map",
+      "description": "Use a specific cloud map as the current map",
+      "fields": {
+        "map_id": {
+          "name": "Map ID",
+          "description": "Cloud map id (int or string)."
+        },
+        "map_url": {
+          "name": "Map URL",
+          "description": "URL of the cloud map."
+        },
+        "map_md5": {
+          "name": "Map MD5",
+          "description": "MD5 checksum of the cloud map."
+        },
+        "entity_id": {
+          "name": "Entity",
+          "description": "Optional entity id(s)."
+        }
+      }
+    },
+    "use_selected_cloud_map": {
+      "name": "Use Selected Cloud Map",
+      "description": "Use the selected cloud map as the current map"
+    },
+    "restore_reference_map": {
+      "name": "Restore Reference Map",
+      "description": "Restore room configuration from reference map"
+    },
+    "compare_with_reference": {
+      "name": "Compare With Reference",
+      "description": "Compare current map with reference map"
+    },
+    "force_update_maps": {
+      "name": "Force Update Maps",
+      "description": "Force update all map-related sensors"
+    },
+    "save_select_states": {
+      "name": "Save Select States",
+      "description": "Save current options of all selects (fan speed, water level, clean mode, room selection) to storage.",
+      "fields": {
+        "entity_id": {
+          "name": "Entity",
+          "description": "Optional entity id(s); defaults to all integrations."
+        }
+      }
+    },
+    "restore_select_states": {
+      "name": "Restore Select States",
+      "description": "Restore previously saved select options from storage.",
+      "fields": {
+        "entity_id": {
+          "name": "Entity",
+          "description": "Optional entity id(s); defaults to all integrations."
+        }
+      }
+    }
   }
 }

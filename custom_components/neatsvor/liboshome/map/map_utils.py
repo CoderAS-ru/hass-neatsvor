@@ -9,6 +9,136 @@ from datetime import datetime
 
 _LOGGER = logging.getLogger(__name__)
 
+# =====================================================================
+# PATH HELPERS — чистые генераторы путей (base_dir передаётся параметром).
+#
+# Базовый путь вычисляется в ОДНОМ месте
+# (vacuum / setup entry) через hass.config.path("www/neatsvor")
+# и передаётся вниз параметром base_dir.
+#
+# base_dir — БЕЗ значения по умолчанию: отсутствие дефолта — это
+# инвариант, проверяемый интерпретатором. С дефолтом хардкод вернётся
+# под видом «удобного значения по умолчанию»; без него — упадёт с
+# TypeError при первом вызове, а не тихо продолжит писать в старый путь.
+#
+# Функции чистые (без hass, без IO) — тестируются напрямую.
+# =====================================================================
+
+def get_device_dir(device_id, base_dir) -> Path:
+    """Корневой каталог устройства внутри base_dir.
+
+    Все каталоги карт живут по пути <base_dir>/<device_id>/...
+    Отдельный каталог по device_id и device_id в имени файла — исключений нет.
+    """
+    return Path(base_dir) / str(device_id)
+
+
+def get_realtime_dir(device_id, base_dir) -> Path:
+    """Каталог realtime-карт конкретного устройства."""
+    return get_device_dir(device_id, base_dir) / "realtime"
+
+
+def get_history_dir(device_id, base_dir) -> Path:
+    """Каталог карт истории конкретного устройства."""
+    return get_device_dir(device_id, base_dir) / "history"
+
+
+def get_metadata_dir(device_id, base_dir) -> Path:
+    """Каталог метаданных realtime-карт конкретного устройства."""
+    return get_device_dir(device_id, base_dir) / "metadata"
+
+
+def get_cloud_dir(device_id, base_dir, kind: str) -> Path:
+    """Каталог облачных карт устройства.
+
+    kind: 'bv' | 'json' | 'png' — подпапки существующей структуры cloud/.
+    """
+    if kind not in ("bv", "json", "png"):
+        raise ValueError(f"Unknown cloud subdir: {kind}")
+    return get_device_dir(device_id, base_dir) / "cloud" / kind
+
+
+def get_history_filename(device_id, date_str: str, prefix: str) -> str:
+    """Имя файла истории: <device_id>_<дата>_<prefix>.png.
+
+    date_str форматируется константой HISTORY_DATE_FORMAT из const.py —
+    писатель и читатель обязаны использовать одну и ту же (план v8.1,
+    раздел 2.1: иначе коллизия вернётся как «2026-12-13» vs «20261213»).
+    """
+    return f"{device_id}_{date_str}_{prefix}.png"
+
+
+def get_history_raw_filename(device_id, identifier: str, ts: str) -> str:
+    """Имя raw-дампа визуализатора с device_id в имени.
+
+    Согласовано с MapDebugDumper: тот же порядок «ts первым» сохранён,
+    чтобы существующие дампы и cleanup_old_debug_dumps продолжали
+    находить файлы по шаблону *_raw.json.
+    """
+    return f"{ts}_{device_id}_{identifier}_raw.json"
+
+
+def get_realtime_filename(device_id, ts: str, prefix: str) -> str:
+    """Имя realtime-файла устройства: <device_id>_<ts>_<prefix>.png.
+
+    Realtime-файлы тоже получают device_id в имени («исключений не заводим»)
+    — при отладке всегда видно, чей файл, и
+    get_latest_realtime_png не схлопнется, если каталоги когда-либо
+    пересекутся.
+    """
+    return f"{device_id}_{ts}_{prefix}.png"
+
+def get_maps_base_dir(hass) -> Path:
+    """Единственное место вычисления базового пути карт (план v8.1, 2.1).
+
+    Вызывается из vacuum.set_hass. Все остальные получают base_dir вниз.
+    """
+    return Path(hass.config.path("www/neatsvor"))
+
+
+def resolve_map_dir(map_type: str, device_id, base_dir,
+                    legacy_active: bool = False, kind: str = None) -> Path:
+    """Каталог карт: <base_dir>/<device_id>/<map_type>[/<kind>].
+    """
+    if device_id is None:
+        raise ValueError("device_id required")
+    root = Path(base_dir) / str(device_id) / map_type
+    if kind is not None:
+        root = root / kind
+    return root
+
+
+def normalize_history_ts(clean_time: str) -> str:
+    """Нормализация clean_time к HISTORY_DATE_FORMAT (единая для писателя/читателя).
+
+    Fallback на старую нормализацию, если формат не распознан.
+    """
+    from custom_components.neatsvor.const import HISTORY_DATE_FORMAT
+    try:
+        return datetime.strptime(clean_time.strip(), "%Y-%m-%d %H:%M:%S").strftime(HISTORY_DATE_FORMAT)
+    except (ValueError, TypeError):
+        import re
+        return re.sub(r"[^\w\-_]", "", clean_time.replace(" ", "_"))
+
+
+def build_history_stem(device_id, clean_time: str, record_id,
+                       legacy_active: bool = False) -> str:
+    """Единый stem имени файла истории: <device_id>_<ts>_<record_id>.
+    """
+    ts = normalize_history_ts(clean_time)
+    return f"{device_id}_{ts}_{record_id}"
+
+
+def build_history_filename(device_id, clean_time: str, record_id,
+                           legacy_active: bool = False) -> str:
+    return build_history_stem(device_id, clean_time, record_id, legacy_active) + ".png"
+
+
+def path_to_public_url(path, base_dir) -> str:
+    """URL вида /local/... из пути внутри www (base_dir = www/neatsvor)."""
+    rel = Path(path).resolve().relative_to(Path(base_dir).resolve().parent)
+    return f"/local/{rel.as_posix()}"
+
 
 def calculate_map_scale(width: int, height: int) -> int:
     """
@@ -81,29 +211,21 @@ def calculate_zone_coordinates(x1: int, y1: int, x2: int, y2: int,
     
     return (robot_x1, robot_y1, robot_x2, robot_y2)
     
-async def get_latest_realtime_png() -> Optional[Path]:
-    """
-    Get the latest realtime map PNG file from the realtime directory.
-    
-    Returns:
-        Path to the latest PNG file or None if no files found.
-    """
-    realtime_dir = Path("/config/www/neatsvor/maps/realtime")
+async def get_latest_realtime_png(device_id, base_dir,
+                                  legacy_active: bool = False) -> Optional[Path]:
+    """Последний realtime-PNG конкретного устройства."""
+    realtime_dir = resolve_map_dir("realtime", device_id, base_dir, legacy_active)
     if not realtime_dir.exists():
         return None
-    
     try:
-        # Используем asyncio.to_thread для неблокирующего чтения файловой системы
         png_files = await asyncio.to_thread(lambda: list(realtime_dir.glob("*.png")))
         if not png_files:
             return None
-        
-        # Сортируем по времени модификации, берём последний
-        latest_file = max(png_files, key=lambda f: f.stat().st_mtime)
-        return latest_file
+        return max(png_files, key=lambda f: f.stat().st_mtime)
     except Exception as e:
         _LOGGER.debug("Error getting latest realtime PNG: %s", e)
         return None
+
         
 # =====================================================================
 # DEBUG DUMPER — временный код для отладки трёх потоков карт.
@@ -124,8 +246,9 @@ class MapDebugDumper:
     _SKIP_BYTES_FIELDS = {"map_info.data"}  # repeated int32 растр
 
     @staticmethod
-    def dump(map_data: Dict[str, Any], map_type: str, identifier: str,
-             base_dir: str = "/config/www/neatsvor/maps") -> None:
+    def dump(map_data, map_type="realtime", identifier="map", *,
+             device_id, base_dir, legacy_active=False):
+
         """
         Сохранить дамп map_data в {base_dir}/{map_type}/{ts}_{map_type}_{id}_raw.json
 
@@ -144,7 +267,7 @@ class MapDebugDumper:
             return
 
         try:
-            out_dir = Path(base_dir) / map_type
+            out_dir = resolve_map_dir("metadata", device_id, base_dir, legacy_active) / "debug"
             out_dir.mkdir(parents=True, exist_ok=True)
 
             ts = datetime.now().strftime("%Y%m%d_%H%M%S")
@@ -292,7 +415,7 @@ class MapDebugDumper:
                 continue
 
             # === repeated поля ===
-            if field.label == field.LABEL_REPEATED:
+            if MapDebugDumper._fd_is_repeated(field):
                 items = []
                 for item in value:
                     items.append(
@@ -341,6 +464,19 @@ class MapDebugDumper:
 
         return result
         
+    @staticmethod
+    def _fd_is_repeated(field) -> bool:
+        """Совместимость protobuf 5.x: у upb-дескрипторов нет .label."""
+        try:
+            return field.label == field.LABEL_REPEATED
+        except AttributeError:
+            pass
+        try:
+            return field.cardinality == field.CARDINALITY_REPEATED
+        except AttributeError:
+            return False
+
+
 # =====================================================================
 # EXTRACTORS — единые функции для извлечения данных комнат из map_data.
 # Используются всеми сенсорами, чтобы не дублировать логику.
@@ -395,11 +531,19 @@ def extract_room_names_map(map_data: Dict[str, Any]) -> Dict[int, str]:
 # =====================================================================
 
 def cleanup_old_debug_dumps(
-    base_dir: str = "/config/www/neatsvor/maps",
+    base_dir,
     max_age_hours: int = 24,
 ) -> int:
     """
-    Удаляет *_raw.json старше max_age_hours из realtime/, history/, cloud/.
+    Удаляет *_raw.json старше max_age_hours по всему base_dir.
+
+    После разделения карт по device_id дампы живут
+    и в legacy-каталоге <base>/maps/..., и в новых
+    <base>/<device_id>/... — один rglob покрывает обе структуры
+    без перечисления подкаталогов.
+
+    base_dir — БЕЗ дефолта: дефолт вернул бы хардкод /config/www/neatsvor/maps
+    под видом «удобного значения по умолчанию».
 
     Возвращает количество удалённых файлов.
     """
@@ -416,22 +560,22 @@ def cleanup_old_debug_dumps(
     deleted = 0
     cutoff = time.time() - max_age_hours * 3600
 
-    for sub in ("realtime", "history", "cloud"):
-        sub_dir = Path(base_dir) / sub
-        if not sub_dir.exists():
-            continue
-
-        try:
-            # glob по подпапкам — файлы могут быть и в cloud/ (не только в cloud/json)
-            for json_file in sub_dir.rglob("*_raw.json"):
-                try:
-                    if json_file.stat().st_mtime < cutoff:
-                        json_file.unlink()
-                        deleted += 1
-                except Exception as e:
-                    _LOGGER.debug("cleanup_old_debug_dumps: cannot delete %s: %s", json_file, e)
-        except Exception as e:
-            _LOGGER.debug("cleanup_old_debug_dumps: error scanning %s: %s", sub_dir, e)
+    try:
+        # rglob по всему base_dir — охватывает legacy (maps/) и новые
+        # device-каталоги (<device_id>/realtime|history|cloud) одной строкой.
+        # Новые каталоги создаются при первом же рендере — отдельный
+        # обход не нужен.
+        for json_file in Path(base_dir).rglob("*_raw.json"):
+            try:
+                if json_file.stat().st_mtime < cutoff:
+                    json_file.unlink()
+                    deleted += 1
+            except Exception as e:
+                _LOGGER.debug(
+                    "cleanup_old_debug_dumps: cannot delete %s: %s", json_file, e
+                )
+    except Exception as e:
+        _LOGGER.debug("cleanup_old_debug_dumps: error scanning %s: %s", base_dir, e)
 
     if deleted:
         _LOGGER.info(

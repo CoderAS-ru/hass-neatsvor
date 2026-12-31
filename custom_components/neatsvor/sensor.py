@@ -1,4 +1,4 @@
-"""Sensor platform for Neatsvor."""
+﻿"""Sensor platform for Neatsvor."""
 
 from __future__ import annotations
 
@@ -585,8 +585,13 @@ class NeatsvorMapSensor(CoordinatorEntity, SensorEntity):
 
             from custom_components.neatsvor.liboshome.map.map_utils import get_latest_realtime_png
 
-            if hasattr(self.coordinator.vacuum, 'visualizer'):
-                latest_file = await get_latest_realtime_png()
+            if hasattr(self.coordinator.vacuum, 'visualizer') and self.coordinator.map_base_dir:
+                latest_file = await get_latest_realtime_png(
+                    self.coordinator.device_id,
+                    self.coordinator.map_base_dir,
+                    self.coordinator.map_legacy_active,
+                )
+
                 if latest_file:
                     self._map_path = str(latest_file)
                     import aiofiles
@@ -1696,7 +1701,7 @@ class NeatsvorCleanHistorySensor(CoordinatorEntity, SensorEntity):
                     })
 
                 self._attr_native_value = str(len(self._records))
-                _LOGGER.info("Loaded %s history records (%s cached)", 
+                _LOGGER.debug("Loaded %s history records (%s cached)", 
                             len(self._records), 
                             sum(1 for r in self._records if r['downloaded']))
 
@@ -1813,7 +1818,11 @@ class NeatsvorCleanHistorySensor(CoordinatorEntity, SensorEntity):
 
         record = next((r for r in self._records if r['record_id'] == target_id), None)
         if record is None:
-            _LOGGER.warning("Record %s not found in history list for auto-load", target_id)
+            _LOGGER.warning("Record %s not in local list yet, forcing download", target_id)
+            if target_id not in self._download_tasks or self._download_tasks[target_id].done():
+                self._download_tasks[target_id] = self.hass.async_create_task(
+                    self._download_record_map(target_id, auto_select=True)
+                )
             return
 
         _LOGGER.info("Auto-selecting latest cleaning record %s", target_id)
@@ -1830,21 +1839,33 @@ class NeatsvorCleanHistorySensor(CoordinatorEntity, SensorEntity):
                 self._download_record_map(target_id, auto_select=True)
             )
 
+    def _history_dir(self):
+        """Каталог истории устройства — через единый резолвер."""
+        from custom_components.neatsvor.liboshome.map.map_utils import resolve_map_dir
+        return resolve_map_dir(
+            "history", self.coordinator.device_id,
+            self.coordinator.map_base_dir,
+            self.coordinator.map_legacy_active,
+        )
+
     def _get_cached_png_path(self, record_id: int, clean_time: str = None):
-        """Get path for cached PNG file (format: cleanTime_recordId.png)."""
-        from pathlib import Path
+        """Get path for cached PNG file (имя — единый хелпер, план v8.1, 2.1)."""
+        from custom_components.neatsvor.liboshome.map.map_utils import build_history_filename
 
+        base_dir = self.coordinator.map_base_dir
+        if not base_dir:
+            return None
+        history_dir = self._history_dir()
         if clean_time:
-            import re
-            clean_time_clean = clean_time.replace(' ', '_').replace(':', '')
-            clean_time_clean = re.sub(r'[^\w\-_]', '', clean_time_clean)
-            return Path(f"/config/www/neatsvor/maps/history/{clean_time_clean}_{record_id}.png")
-
-        history_dir = Path("/config/www/neatsvor/maps/history")
+            return history_dir / build_history_filename(
+                self.coordinator.device_id, clean_time, record_id,
+                self.coordinator.map_legacy_active,
+            )
         if history_dir.exists():
             for f in history_dir.glob(f"*_{record_id}.png"):
                 return f
         return None
+
 
     async def select_record(self, record_id: int) -> bool:
         """Select record by ID."""
@@ -1885,12 +1906,17 @@ class NeatsvorCleanHistorySensor(CoordinatorEntity, SensorEntity):
                     self.hass.async_create_task(self._prefetch_nearby_records(i))
 
                 from pathlib import Path
-                import re
-                clean_time = record['clean_time'].replace(' ', '_').replace(':', '')
-                clean_time = re.sub(r'[^\w\-_]', '', clean_time)
-                png_path = Path(f"/config/www/neatsvor/maps/history/{clean_time}_{record_id}.png")
+                from custom_components.neatsvor.liboshome.map.map_utils import build_history_filename
 
-                if png_path.exists():
+                png_path = None
+                if self.coordinator.map_base_dir:
+                    png_path = self._history_dir() / build_history_filename(
+                        self.coordinator.device_id, record['clean_time'], record_id,
+                        self.coordinator.map_legacy_active,
+                    )
+
+
+                if png_path and png_path.exists():
                     _LOGGER.info("Found existing PNG for record %s", record_id)
                     record['downloaded'] = True
                     record['png_path'] = str(png_path)
@@ -1989,8 +2015,12 @@ class NeatsvorCleanHistorySensor(CoordinatorEntity, SensorEntity):
                     break
 
             if not record_info:
-                _LOGGER.error("Record %s not found", record_id)
-                return
+                # Запись пришла из API, но ещё не в локальном списке —
+                # создаём заглушку, атрибуты подтянутся при следующем _load_history
+                record_info = {'record_id': record_id, 'downloaded': False, 'png_path': None}
+                self._records.insert(0, record_info)  # чтобы select_record нашёл запись
+                _LOGGER.info("Record %s not in local list, using stub", record_id)
+
 
             _LOGGER.info("Downloading map for record %s%s", record_id, " (auto)" if auto_select else "")
 
@@ -2116,12 +2146,14 @@ class NeatsvorCleanHistorySensor(CoordinatorEntity, SensorEntity):
                 _LOGGER.error("Visualizer not available")
                 return None
 
-            import re
             from pathlib import Path
+            from custom_components.neatsvor.liboshome.map.map_utils import build_history_stem
 
-            clean_time = record.clean_time.replace(' ', '_').replace(':', '')
-            clean_time = re.sub(r'[^\w\-_]', '', clean_time)
-            filename = f"{clean_time}_{record.record_id}"
+            filename = build_history_stem(
+                self.coordinator.device_id, record.clean_time, record.record_id,
+                self.coordinator.map_legacy_active,
+            )
+
 
             _LOGGER.info("Saving map as: %s.png", filename)
 
@@ -2178,7 +2210,11 @@ class NeatsvorCleanHistorySensor(CoordinatorEntity, SensorEntity):
     async def _cleanup_old_maps(self):
         """Clean up old map files, keep only last 50."""
         try:
-            history_dir = Path("/config/www/neatsvor/maps/history")
+            base_dir = self.coordinator.map_base_dir
+            if not base_dir:
+                return
+            history_dir = self._history_dir()
+
             if not history_dir.exists():
                 return
 
@@ -2228,113 +2264,6 @@ class NeatsvorCleanHistorySensor(CoordinatorEntity, SensorEntity):
 
         except Exception as e:
             _LOGGER.error("Error during map cleanup: %s", e, exc_info=True)
-
-    async def _cleanup_except_current(self):
-        """Clean up all maps except the current one."""
-        try:
-            history_dir = Path("/config/www/neatsvor/maps/history")
-            if not history_dir.exists():
-                return
-
-            current_id = self.selected_record_id
-
-            # Get all PNG files
-            all_maps = list(history_dir.glob("*.png"))
-
-            deleted_count = 0
-            for map_file in all_maps:
-                # Skip file with current record
-                if current_id and f"_{current_id}.png" in map_file.name:
-                    continue
-
-                try:
-                    # Extract record_id from filename
-                    record_id = None
-                    if '_' in map_file.stem:
-                        parts = map_file.stem.split('_')
-                        if len(parts) >= 2 and parts[-1].isdigit():
-                            record_id = int(parts[-1])
-
-                    map_file.unlink()
-                    deleted_count += 1
-                    _LOGGER.debug("Deleted map: %s", map_file.name)
-
-                    # If the file was associated with a record in the sensor, update status
-                    if record_id:
-                        for record in self._records:
-                            if record['record_id'] == record_id:
-                                if record.get('png_path') == str(map_file):
-                                    record['downloaded'] = False
-                                    record['png_path'] = None
-                                    _LOGGER.debug("Updated record %s status (file deleted)", record_id)
-                                break
-
-                except Exception as e:
-                    _LOGGER.error("Error deleting map %s: %s", map_file, e)
-
-            if deleted_count > 0:
-                self.async_write_ha_state()
-                _LOGGER.info("Cleaned up %s map files, kept current only", deleted_count)
-
-        except Exception as e:
-            _LOGGER.error("Error during cleanup: %s", e, exc_info=True)
-
-    async def _cleanup_by_id(self, keep_ids: list[int]):
-        """Clean up maps, keeping only specified IDs."""
-        try:
-            history_dir = Path("/config/www/neatsvor/maps/history")
-            if not history_dir.exists():
-                return
-
-            # Get all PNG files
-            all_maps = list(history_dir.glob("*.png"))
-
-            deleted_count = 0
-            for map_file in all_maps:
-                # Extract record_id from filename
-                record_id = None
-                if '_' in map_file.stem:
-                    parts = map_file.stem.split('_')
-                    if len(parts) >= 2 and parts[-1].isdigit():
-                        record_id = int(parts[-1])
-
-                # If ID is not in keep list - delete
-                if record_id and record_id not in keep_ids:
-                    try:
-                        map_file.unlink()
-                        deleted_count += 1
-                        _LOGGER.debug("Deleted map: %s", map_file.name)
-
-                        # Update record status
-                        for record in self._records:
-                            if record['record_id'] == record_id:
-                                if record.get('png_path') == str(map_file):
-                                    record['downloaded'] = False
-                                    record['png_path'] = None
-                                    _LOGGER.debug("Updated record %s status (file deleted)", record_id)
-                                break
-
-                    except Exception as e:
-                        _LOGGER.error("Error deleting map %s: %s", map_file, e)
-
-            if deleted_count > 0:
-                self.async_write_ha_state()
-                _LOGGER.info("Cleaned up %s map files, kept %s records", deleted_count, len(keep_ids))
-
-        except Exception as e:
-            _LOGGER.error("Error during cleanup: %s", e, exc_info=True)
-
-    async def async_cleanup_old_maps(self):
-        """Public method to cleanup old maps."""
-        await self._cleanup_old_maps()
-
-    async def async_cleanup_all_except_current(self):
-        """Public method to cleanup all maps except current."""
-        await self._cleanup_except_current()
-
-    async def async_cleanup_by_record_ids(self, keep_ids: list[int]):
-        """Public method to cleanup maps by record IDs."""
-        await self._cleanup_by_id(keep_ids)
 
     @property
     def extra_state_attributes(self) -> dict:

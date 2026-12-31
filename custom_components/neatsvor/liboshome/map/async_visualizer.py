@@ -24,37 +24,41 @@ class AsyncMapVisualizer:
     MAP_TYPES = {
         'realtime': 'realtime',
         'history': 'history',
+        'metadata': 'metadata',
         'cloud': 'cloud'
     }
 
-    def __init__(self, hass=None, base_dir: Optional[str] = None):
-        """
-        Initialize visualizer.
-
-        Args:
-            hass: Home Assistant instance (optional)
-            base_dir: Base directory for maps
-        """
+    def __init__(self, hass, device_id, base_dir, legacy_active: bool = False):
+        """Initialize visualizer with device-scoped paths."""
         self.hass = hass
         self._counter = 0
-
-        # IMPORTANT: Always use /config/www/neatsvor/maps/ as base folder
-        if base_dir is None:
-            # Fixed path for all cases
-            base_dir = "/config/www/neatsvor/maps"
-
+        self.device_id = device_id
         self.base_dir = Path(base_dir)
+        self.legacy_active = legacy_active
         self._map_renderer = MapRenderer()
-
-        # Create all necessary subdirectories
         self._create_directories()
+        _LOGGER.info("Visualizer initialized: base=%s device=%s legacy=%s",
+                     self.base_dir, device_id, legacy_active)
 
-        _LOGGER.info("Visualizer initialized. Base folder: %s", self.base_dir)
+    def _dirs(self, map_type: str) -> Path:
+        """Каталог типа карты: legacy или по device_id — через единый резолвер."""
+        from .map_utils import resolve_map_dir
+        return resolve_map_dir(self.MAP_TYPES.get(map_type, "other"),
+                               self.device_id, self.base_dir, self.legacy_active)
 
+    def reconfigure(self, device_id, base_dir, legacy_active: bool = False):
+        """Перенастроить пути (реинициализация пересоздаёт менеджеров)."""
+        self.device_id = device_id
+        self.base_dir = Path(base_dir)
+        self.legacy_active = legacy_active
+        self._create_directories()
+        _LOGGER.info("Visualizer reconfigured: device=%s base=%s legacy=%s",
+                     device_id, self.base_dir, legacy_active)
+                     
     def _create_directories(self):
         """Create folder structure for maps."""
         for subdir in self.MAP_TYPES.values():
-            path = self.base_dir / subdir
+            path = self._dirs(subdir)
             path.mkdir(exist_ok=True, parents=True)
             _LOGGER.debug("Created folder: %s", path)
 
@@ -69,8 +73,8 @@ class AsyncMapVisualizer:
         Returns:
             Path object with full path
         """
-        subdir = self.MAP_TYPES.get(map_type, 'other')
-        return self.base_dir / subdir / filename
+        return self._dirs(map_type) / filename
+
 
     async def render_static_map(self, map_data: Dict[str, Any],
                                title: str = "map",
@@ -178,7 +182,7 @@ class AsyncMapVisualizer:
         }
 
         for name, subdir in self.MAP_TYPES.items():
-            path = self.base_dir / subdir
+            path = self._dirs(name)
             if path.exists():
                 files = list(path.glob('*.png'))
                 stats['directories'][name] = {
@@ -191,8 +195,8 @@ class AsyncMapVisualizer:
     async def cleanup_realtime_maps(self, keep_last: int = 10):
         """Clean up old realtime maps and corresponding metadata, keep only last N."""
         try:
-            realtime_dir = self.base_dir / "realtime"
-            metadata_dir = self.base_dir / "metadata"
+            realtime_dir = self._dirs("realtime")
+            metadata_dir = self._dirs("metadata")
 
             if not realtime_dir.exists():
                 return

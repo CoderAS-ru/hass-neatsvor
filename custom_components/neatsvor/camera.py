@@ -109,7 +109,14 @@ class NeatsvorLiveCamera(CoordinatorEntity, Camera):
             from custom_components.neatsvor.liboshome.map.map_utils import get_latest_realtime_png
 
             if self.coordinator.vacuum.visualizer:
-                latest_file = await get_latest_realtime_png()
+                if not self.coordinator.map_base_dir:
+                    _LOGGER.debug("Map base dir not ready yet")
+                    return
+                latest_file = await get_latest_realtime_png(
+                    self.coordinator.device_id,
+                    self.coordinator.map_base_dir,
+                    self.coordinator.map_legacy_active,
+                )
                 if latest_file:
                     filename = str(latest_file)
                     if Path(filename).exists():

@@ -32,7 +32,7 @@ from custom_components.neatsvor.liboshome.map.cloud_map_manager import CloudMapM
 from custom_components.neatsvor.liboshome.map.clean_history_manager import CleanHistoryManager
 from custom_components.neatsvor.liboshome.map.map_decoder import MapDecoder
 from custom_components.neatsvor.liboshome.protobuf import sdk_com_pb2 as bvsdk
-from custom_components.neatsvor.liboshome.map.map_utils import calculate_zone_coordinates
+from custom_components.neatsvor.liboshome.map.map_utils import calculate_zone_coordinates, get_maps_base_dir
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -113,6 +113,10 @@ class NeatsvorVacuum:
         self.cloud_maps: Optional[CloudMapManager] = None
         self.clean_history: Optional[CleanHistoryManager] = None
         self.visualizer = None
+        
+        # Пути карт (заполняются в set_hass — единственном месте вычисления)
+        self._map_base_dir: Optional[Path] = None
+        self._map_legacy_active: bool = False  # читатель; писатель флага — шаг 3
 
         # State
         self.state = DeviceState()
@@ -166,16 +170,23 @@ class NeatsvorVacuum:
         if self.visualizer is None and hass:
             _LOGGER.info("Creating AsyncMapVisualizer...")
 
-            # IMPORTANT: Explicitly specify base directory for maps
-            base_dir = "/config/www/neatsvor/maps"
-            self.visualizer = AsyncMapVisualizer(hass=hass, base_dir=base_dir)
-            _LOGGER.info("Visualizer created with base path: %s", base_dir)
+            # Единственное место вычисления базового пути карт
+            base_dir = get_maps_base_dir(hass)
+            self._map_base_dir = base_dir
+            device_id = self.info.device_id if self.info else None
+            self.visualizer = AsyncMapVisualizer(
+                hass=hass, device_id=device_id, base_dir=base_dir,
+                legacy_active=self._map_legacy_active,
+            )
+            _LOGGER.info("Visualizer created: base=%s device=%s", base_dir, device_id)
+
 
             # Set visualizer for clean_history
             if hasattr(self, 'clean_history'):
                 _LOGGER.info("Setting visualizer for clean_history")
                 self.clean_history.set_visualizer(self.visualizer)
                 _LOGGER.info("Visualizer set for clean_history")
+                self._configure_map_paths()
 
                 # === DEBUG DUMP cleanup ===
                 # Удаляем старые *_raw.json (старше 24ч) при старте HA.
@@ -195,6 +206,43 @@ class NeatsvorVacuum:
         else:
             _LOGGER.info("Visualizer already exists or no hass: %s", self.visualizer is not None)
 
+    def _configure_map_paths(self):
+        """Раздать пути карт менеджерам.
+
+        Вызывается из set_hass (первая настройка) и из _step_dp_schema
+        (реинициализация пересоздаёт менеджеры — без этого они вернутся
+        на дефолтные пути).
+        """
+        if not self._map_base_dir:
+            _LOGGER.debug("Map base dir not set yet, skipping path config")
+            return
+        device_id = self.info.device_id if self.info else None
+        if device_id is None and not self._map_legacy_active:
+            _LOGGER.warning("No device_id for map paths, skipping config")
+            return
+        if self.visualizer is not None:
+            self.visualizer.reconfigure(
+                device_id=device_id, base_dir=self._map_base_dir,
+                legacy_active=self._map_legacy_active,
+            )
+        if self.cloud_maps is not None:
+            self.cloud_maps.configure_paths(
+                device_id=device_id, base_dir=self._map_base_dir,
+                legacy_active=self._map_legacy_active,
+            )
+        if self.clean_history is not None:
+            self.clean_history.configure_paths(
+                device_id=device_id, base_dir=self._map_base_dir,
+                legacy_active=self._map_legacy_active,
+            )
+        if self.router is not None:
+            self.router.set_dump_context(
+                device_id, self._map_base_dir, self._map_legacy_active
+            )
+
+
+
+            
     async def initialize(self) -> bool:
         """
         Инициализация как линейная цепочка health-check'ов.
@@ -272,6 +320,13 @@ class NeatsvorVacuum:
             _LOGGER.debug("STEP 3 - Performing login()")
             await self.rest.login()
 
+            # оборачиваем клиент в TTL-кэш. Логин и SDK-логин уже
+            # выполнены на сыром клиенте — они не кэшируются. При каждой
+            # реинициализации клиент пересоздаётся, кэш умирает вместе с ним —
+            # привязка к аккаунту получается автоматически.
+            from custom_components.neatsvor.liboshome.rest.request_cache import CachedRestClient
+            self.rest = CachedRestClient(self.rest)
+
             _LOGGER.info("REST authentication successful, client_id=%s", self.rest.client_id)
         except NeatsvorStepNotReady:
             raise
@@ -336,6 +391,8 @@ class NeatsvorVacuum:
 
             self.cloud_maps = CloudMapManager(self.rest)
             self.clean_history = CleanHistoryManager(self.rest)
+            self._configure_map_paths()
+
         except Exception as e:
             raise NeatsvorStepNotReady(InitStep.DP_SCHEMA, e) from e
 
@@ -1034,15 +1091,20 @@ class NeatsvorVacuum:
     async def _on_state_data(self, state_data: Dict):
         """Handle state data."""
         if state_data.get('type') == 'state_update':
-            self.state.sensors.status = "charging" if state_data.get('flag') == 1 else "working"
+            new_status = "charging" if state_data.get('flag') == 1 else "working"
+            prev_status = self.state.sensors.status
+            # уборка завершилась (working -> charging) — сбрасываем кэш
+            # истории и суммарной статистики, чтобы новая запись появилась сразу.
+            if prev_status == "working" and new_status == "charging":
+                rest = self.rest
+                if rest is not None and hasattr(rest, "invalidate"):
+                    rest.invalidate("get_clean_records")
+                    rest.invalidate("get_clean_sum")
+                    _LOGGER.info("Cleaning finished: REST cache invalidated (history, stats)")
+            self.state.sensors.status = new_status
             self.state.sensors.battery = state_data.get('battery')
             _LOGGER.debug("State: %s, battery: %s%%", self.state.sensors.status, self.state.sensors.battery)
 
-        for callback in self._state_callbacks:
-            try:
-                await callback(state_data)
-            except Exception as e:
-                _LOGGER.error("Error in state callback: %s", e)
 
     async def _on_dp_data(self, dp_list: List):
         """Handle DP data using updated state."""
@@ -1436,6 +1498,16 @@ class NeatsvorVacuum:
     def mac(self) -> str:
         """MAC address."""
         return self.info.mac if self.info else ""
+
+    @property
+    def map_base_dir(self) -> Optional[Path]:
+        """Базовый каталог карт (заполняется в set_hass)."""
+        return self._map_base_dir
+
+    @property
+    def map_legacy_active(self) -> bool:
+        """Флаг fallback на legacy-каталог (писатель — шаг 3)."""
+        return self._map_legacy_active
 
     # ------------------------------------------------------------------
     # WatchDog

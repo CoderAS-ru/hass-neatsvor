@@ -1,4 +1,4 @@
-"""Image platform for Neatsvor cloud maps."""
+﻿"""Image platform for Neatsvor cloud maps."""
 
 import logging
 import asyncio
@@ -22,7 +22,7 @@ async def async_setup_entry(
     async_add_entities: AddEntitiesCallback,
 ) -> None:
     """Set up Neatsvor image entities."""
-    coordinator = hass.data[DOMAIN][entry.entry_id]
+    coordinator = hass.data[DOMAIN][entry.entry_id]['coordinator']
 
     entities = []
 
@@ -40,9 +40,21 @@ class NeatsvorCloudMapImage(ImageEntity, CoordinatorEntity):
         """Initialize."""
         super().__init__(coordinator.hass)
         CoordinatorEntity.__init__(self, coordinator)
-        self._attr_unique_id = "neatsvor_cloud_map_image"
+        device_id = coordinator.device_id
+        if device_id:
+            self._attr_unique_id = f"neatsvor_{device_id}_cloud_map_image"
+        else:
+            # device_id ещё не известен (первый refresh не удался) —
+            # держим legacy-id, чтобы не плодить сущность-сироту.
+            # Миграция в __init__.py переименует при следующем успешном запуске.
+            self._attr_unique_id = "neatsvor_cloud_map_image"
+            # device_info не отдаём: при device_id=None identifiers был бы
+            # (DOMAIN, "None") — призрачное устройство. Перезапуск поправит.
+            self._attr_device_info = None
+            _LOGGER.warning("CloudMapImage: device_id unknown, legacy unique_id, no device_info")
         self._attr_name = "Cloud Map"
-        self._attr_device_info = coordinator.device_info
+        if device_id:
+            self._attr_device_info = coordinator.device_info
         self._attr_icon = "mdi:cloud-outline"
         self._content_type = "image/png"
         self._cached_image = None
@@ -130,7 +142,8 @@ class NeatsvorCloudMapImage(ImageEntity, CoordinatorEntity):
 
         if not png_path and cloud_map.get('local_path'):
             bv_path = Path(cloud_map['local_path'])
-            png_path = Path("/config/www/neatsvor/maps/cloud/png") / bv_path.name.replace('.bv', '.png')
+            png_path = self.coordinator.vacuum.cloud_maps.png_path_from_bv_name(bv_path.name)
+
             if png_path.exists():
                 _LOGGER.debug("Found PNG from BV path at public location: %s", png_path)
             else:
@@ -189,3 +202,4 @@ class NeatsvorCloudMapImage(ImageEntity, CoordinatorEntity):
                     import time
                     return f"{m['png_url']}?v={int(time.time())}"
         return None
+

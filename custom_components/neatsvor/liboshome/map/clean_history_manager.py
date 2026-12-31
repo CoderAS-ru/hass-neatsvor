@@ -54,10 +54,21 @@ class CleanHistoryManager:
         self.current_record_data: Optional[Dict] = None
         self.current_map_data: Optional[Dict] = None
         self._visualizer = None  # Will be set later
+        self._device_id = None
+        self._base_dir = None
+        self._legacy_active = False
 
     def set_visualizer(self, visualizer):
         """Set visualizer for saving PNG."""
         self._visualizer = visualizer
+
+    def configure_paths(self, device_id, base_dir, legacy_active: bool = False):
+        """Раздать пути (вызывается из _configure_map_paths устройства)."""
+        self._device_id = device_id
+        self._base_dir = Path(base_dir)
+        self._legacy_active = legacy_active
+        _LOGGER.info("CleanHistoryManager paths configured: device=%s base=%s legacy=%s",
+                     device_id, self._base_dir, legacy_active)
 
     async def get_clean_history(self, device_id: int, limit: int = 20, retry_count: int = 3) -> List[CleanRecordInfo]:
         """Get cleaning history with retry on server errors."""
@@ -86,7 +97,7 @@ class CleanHistoryManager:
                         _LOGGER.error("Error parsing cleaning record: %s", e)
                         continue
                 
-                _LOGGER.info("Loaded %s history records", len(records))
+                _LOGGER.debug("Loaded %s history records", len(records))
                 return records
 
             except NeatsvorSessionClosed:
@@ -145,12 +156,6 @@ class CleanHistoryManager:
 
         if map_data:
             self.current_map_data = map_data
-
-            # === DEBUG DUMP ===
-            from custom_components.neatsvor.liboshome.map.map_utils import MapDebugDumper
-            await asyncio.to_thread(MapDebugDumper.dump, map_data, "history", str(record.record_id))
-            # === /DEBUG DUMP ===
-
             map_data['clean_info'] = {
                 'record_id': record.record_id,
                 'clean_time': record.clean_time,
@@ -163,81 +168,9 @@ class CleanHistoryManager:
             _LOGGER.info("Cleaning map %s loaded: %sx%s", record.record_id, map_data.get('width', 0), map_data.get('height', 0))
             _LOGGER.info("Rooms in map: %s", len(map_data.get('room_names', [])))
 
-            # Automatically save PNG if visualizer is available
-            if self._visualizer:
-                _LOGGER.info("Visualizer available, saving PNG...")
-                saved_path = await self._save_map_png(record, map_data)
-                if saved_path:
-                    _LOGGER.info("PNG saved: %s", saved_path)
-                else:
-                    _LOGGER.error("Failed to save PNG")
-            else:
-                _LOGGER.warning("Visualizer not set, PNG not saved")
-
             return map_data
         else:
             _LOGGER.error("Failed to decode map for record %s", record.record_id)
-            return None
-
-    async def _save_map_png(self, record: CleanRecordInfo, map_data: Dict) -> Optional[str]:
-        """Save map as PNG using visualizer - format: cleanTime_recordId.png"""
-        try:
-            _LOGGER.info("_save_map_png: record_id=%s", record.record_id)
-
-            if not self._visualizer:
-                _LOGGER.error("Visualizer not set")
-                return None
-
-            # Clean clean_time from invalid characters
-            import re
-            clean_time = record.clean_time
-            clean_time = clean_time.replace(' ', '_').replace(':', '')
-            clean_time = re.sub(r'[^\w\-_]', '', clean_time)
-
-            # Format filename: cleanTime_recordId
-            filename = f"{clean_time}_{record.record_id}"
-            _LOGGER.info("Filename: %s", filename)
-
-            # Check map_data structure
-            _LOGGER.info("map_data keys: %s", map_data.keys())
-            _LOGGER.info("Size: %sx%s", map_data.get('width'), map_data.get('height'))
-
-            png_path = await self._visualizer.render_static_map(
-                map_data,
-                title=filename,
-                map_type="history"
-            )
-
-            if png_path:
-                _LOGGER.info("History map saved: %s", png_path)
-                # Check if file exists
-                from pathlib import Path
-                path = Path(png_path)
-                if path.exists():
-                    _LOGGER.info("File exists, size: %s bytes", path.stat().st_size)
-
-                    # Check if filename matches our format
-                    expected_name = f"{filename}.png"
-                    if path.name != expected_name:
-                        _LOGGER.warning("Filename mismatch: got %s, expected %s", path.name, expected_name)
-                        # If visualizer added timestamp, rename
-                        correct_path = path.parent / expected_name
-                        if correct_path.exists():
-                            correct_path.unlink()
-                        path.rename(correct_path)
-                        _LOGGER.info("Renamed to: %s", correct_path)
-                        return str(correct_path)
-
-                    return png_path
-                else:
-                    _LOGGER.error("File not found after saving: %s", png_path)
-                    return None
-            else:
-                _LOGGER.error("render_static_map returned None")
-                return None
-
-        except Exception as e:
-            _LOGGER.error("Error saving PNG: %s", e, exc_info=True)
             return None
 
     async def visualize_clean_record_map(self, record: CleanRecordInfo) -> Optional[str]:
