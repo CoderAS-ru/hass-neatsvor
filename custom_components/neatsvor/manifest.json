@@ -1,15 +1,15 @@
 {
   "domain": "neatsvor",
   "name": "Neatsvor",
+  "categories": ["appliances_cleaning.cleaning"],
   "codeowners": [
     "@CoderAS-ru"
   ],
-  "categories": ["vacuum"],
   "config_flow": true,
   "dependencies": [],
   "documentation": "https://github.com/CoderAS-ru/hass-neatsvor",
-  "iot_class": "cloud_polling",
   "integration_type": "device",
+  "iot_class": "cloud_polling",
   "issue_tracker": "https://github.com/CoderAS-ru/hass-neatsvor/issues",
   "loggers": [
     "custom_components.neatsvor"
