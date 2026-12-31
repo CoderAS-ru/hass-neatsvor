@@ -30,15 +30,9 @@
   "options": {
     "step": {
       "init": {
-        "title": "Neatsvor Settings",
-        "description": "**Device:** {device_name}\n**MAC:** {device_mac}\n**Email:** {email}",
         "data": {
-          "phone_code": "Phone code",
-          "app_type": "Application"
-        },
-        "data_description": {
-          "phone_code": "Change the country phone code",
-          "app_type": "Change application type"
+          "app_type": "[%key:component::neatsvor::config::step::user::data::app_type%]",
+          "phone_code": "[%key:component::neatsvor::config::step::user::data::phone_code%]"
         }
       }
     }
